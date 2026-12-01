@@ -9,7 +9,7 @@
 ![Architecture](https://img.shields.io/badge/architecture-Progressive_Disclosure-6366f1?style=flat-square)
 ![Dependencies](https://img.shields.io/badge/dependencies-zero_(local--first)-f59e0b?style=flat-square)
 
-[Why This Skill](#why-this-skill) · [Architecture](#modular-architecture-progressive-disclosure) · [Execution Modes](#execution-modes) · [Installation](#installation) · [Usage](#usage-examples) · [License](#license)
+[Why This Skill](#why-this-skill) · [Architecture](#modular-architecture-progressive-disclosure) · [Execution Modes](#execution-modes) · [Installation](#installation) · [Usage](#usage-examples) · [Case Study](./examples/dogfooding-self-audit.md) · [Changelog](./CHANGELOG.md) · [License](#license)
 
 </div>
 
@@ -143,11 +143,14 @@ Copy the `response-integrity-auditor/` folder into `~/.gemini/config/skills/`.
 
 ---
 
-## Dogfooding Validation
+## Empirical Validation (*Dogfooding*)
 
-Version `2.0.0` was hardened by auditing itself with its own **Multi-Agent (Isolated Reviewer)** protocol using read-only subagents with zero shared conversation history:
-- **Pass 1 (`v1 → v2`)**: caught and resolved a `P0` contradiction (Invariant 1 vs `P2` suppression), removed a non-existent slash command, moved the verdict to the end of the report, added the deterministic verdict table, and injected target modules into the Reviewer prompt.
-- **Counter-Audit (`v2`)**: verified all files (`0 P0`, `0 P2`) and resolved the remaining 3 `P1` edge cases (residual vs fixed verdict tracking, raw post-edit proof integrity for Reviewers, and mode exclusivity/priority rules).
+Version `2.0.0` was audited and hardened by running its own **Multi-Agent (Isolated Reviewer)** protocol on itself using fresh read-only subagents with zero shared conversation history:
+- **Baseline (single-agent self-audit)**: passed `v1.0.0` with only 2 minor polish items.
+- **Pass 1 — Isolated Reviewer #1 (`v1.0.0`)**: returned **`BLOCKED` (`6.5 / 10`)**, catching **1 `P0`**, **5 `P1`**, and **3 `P2`** defects missed by same-context self-review (0 fabricated nitpicks).
+- **Pass 2 — Bounded Counter-Audit (`v2.0.0`)**: returned **`PASS WITH RESERVATIONS` (`8.5 / 10`)** with **`0 P0`** and **`0 P2`**, surfacing 3 final `P1` seams that were immediately patched and re-grounded.
+
+Read the full empirical report and before/after breakdown in **[examples/dogfooding-self-audit.md](./examples/dogfooding-self-audit.md)** (and full release history in **[CHANGELOG.md](./CHANGELOG.md)**).
 
 ---
 
@@ -159,6 +162,6 @@ This project is licensed under the **MIT License** — see the [LICENSE](./LICEN
 
 <div align="center">
 
-Crafted by **Ismael Chonfoungo Coulibaly**
+Crafted by **Cism-Ch**
 
 </div>
