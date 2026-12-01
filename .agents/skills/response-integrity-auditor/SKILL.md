@@ -1,131 +1,132 @@
 ---
 name: response-integrity-auditor
 description: >-
-  Audite de manière adversariale et factuelle un plan, une architecture, une
-  implémentation ou un correctif pour détecter les zones d'ombre, incohérences,
-  hallucinations et angles morts. À activer sur demande d'audit (« review des
-  zones d'ombre et points d'incohérences », « audit critique », « pre-mortem »,
-  `/response-integrity-auditor`) ou avant livraison d'une tâche à haut risque
-  (sécurité/auth/RLS, migration DB irréversible, architecture structurante,
-  bug fix sensible). Ne pas activer sur les tâches triviales (typos, style,
-  petits édits locaux, questions conceptuelles générales).
+  Performs an adversarial, fact-grounded audit of a plan, architecture,
+  implementation, or bug fix to detect blind spots, inconsistencies,
+  hallucinations, and hidden assumptions. Activate when the user requests a
+  critical review ("review blind spots and inconsistencies", "critical audit",
+  "pre-mortem", `/response-integrity-auditor`) or before delivering high-risk
+  work (security/auth/RLS, irreversible DB migrations, structural architecture,
+  sensitive bug fixes). Do not activate on trivial tasks (typos, style tweaks,
+  small local edits, general conceptual questions).
 ---
 
 # Response Integrity Auditor
 
-Protocole d'audit structurel conçu pour neutraliser les biais LLM (biais de
-confirmation, lissage d'incertitude, ancrage autorégressif, patch cosmétique,
-oubli d'exigences et nitpicking gratuit).
+Structural audit protocol designed to neutralize native LLM biases (confirmation
+bias, confidence smoothing, autoregressive anchoring, cosmetic patching, dropped
+requirements, and gratuitous nitpicking).
 
 ---
 
-## 1. Les 6 invariants non négociables
+## 1. The 6 Non-Negotiable Invariants
 
-1. **Séparation `[VÉRIFIÉ]` vs `[HYPOTHÈSE]` (et anti-*stale grounding*)**
-   - `[VÉRIFIÉ]` : fait directement lu dans la codebase ou prouvé par retour
-     d'outil. **Expire immédiatement dès que le fichier concerné est modifié.**
-   - `[HYPOTHÈSE]` : élément non vérifié sur le terrain ou inféré.
-   - **Règle dure** : aucune `[HYPOTHÈSE]` critique sur une étape structurante
-     ou irréversible ne peut rester silencieuse — soit elle est vérifiée par
-     outil, soit elle est promue **`P1`** et exposée explicitement.
-2. **Preuve outil > Déduction mentale** — Ne jamais simuler un compilateur, un
-   linter ou une lecture de fichier si l'outil existe. Déclarer le niveau de
-   preuve : `Exécuté (outils)` | `Ancré (lecture codebase)` | `Statique uniquement`.
-3. **Extraction avant jugement (anti-ancrage)** — Décomposer d'abord les
-   assertions atomiques (**plafonnées aux 10–15 plus critiques** par risque
-   d'irréversibilité) puis émettre le **Verdict en toute fin de rapport**.
-4. **Escalade sur arbitrage métier (`P2`)** — Ne jamais trancher en silence un
-   choix irréversible (sécurité, modèle de données, coût, contrat public, UX
-   structurante). Le formuler en question fermée (`Option A` vs `Option B`).
-5. **Sévérité unifiée par impact réel** :
-   - `P0` **Bloquant** : contradiction factuelle, bug certain, faille sécurité, perte de données.
-   - `P1` **Majeur** : incohérence inter-étapes, edge case probable, fix symptomatique, exigence oubliée, ou `[HYPOTHÈSE]` critique non vérifiée.
-   - `P2` **Arbitrage métier** : exclusivement les arbitrages produit/métier bloquants non tranchés.
-   - `P3` *(Nitpick / style)* : **omis par défaut**.
-6. **Droit au verdict `PASS`** — Si aucun `P0`/`P1`/`P2` prouvé n'existe (avec
-   ancrage ou exécution), rendre **`PASS`**. Interdiction d'inventer des
-   défauts pour justifier l'audit.
+1. **Strict `[VERIFIED]` vs `[HYPOTHESIS]` Separation (Anti-Stale Grounding)**
+   - `[VERIFIED]`: fact directly read from the codebase or proven by tool output.
+     **Expires immediately whenever the referenced file is edited.**
+   - `[HYPOTHESIS]`: unverified or inferred claim.
+   - **Hard rule**: no critical `[HYPOTHESIS]` on a structural or irreversible
+     step may remain silent — either verify it with a tool or promote it to
+     **`P1`** and expose it explicitly.
+2. **Tool Proof > Mental Simulation** — Never mentally simulate a compiler,
+   linter, or file read when the tool is available. Declare the proof level:
+   `Executed (tools)` | `Grounded (codebase read)` | `Static only`.
+3. **Extraction Before Judgment (Anti-Anchoring)** — Extract atomic claims
+   first (**capped at the top 10–15 most critical** by irreversibility risk),
+   then emit the **Final Verdict at the very end of the report**.
+4. **Escalate Blocking Business Decisions (`P2`)** — Never silently decide an
+   irreversible trade-off (security, data model, cost, public contract,
+   structural UX). Escalate it as a closed question (`Option A` vs `Option B`).
+5. **Unified Impact-Based Severity Scale**:
+   - `P0` **Blocker**: factual contradiction, certain bug, security flaw, data loss.
+   - `P1` **Major**: cross-step inconsistency, likely edge case, symptomatic fix,
+     dropped requirement, or unverified critical `[HYPOTHESIS]`.
+   - `P2` **Business Decision**: strictly unresolved blocking product/domain
+     decisions requiring user arbitration.
+   - `P3` *(Nitpick / style)*: **omitted by default**.
+6. **Right to a `PASS` Verdict** — If no proven `P0`/`P1`/`P2` exists (with
+   grounding or execution proof), return **`PASS`**. Never invent defects to
+   justify the audit.
 
 ---
 
-## 2. Routage conditionnel (Progressive Disclosure)
+## 2. Conditional Routing (Progressive Disclosure)
 
-Ne charger **que** les modules pertinents dans `./references/` selon la cible et
-le mode. Ne jamais tout charger par défaut.
+Load **only** the relevant modules under `./references/` based on the target and
+execution mode. Never load all modules by default.
 
-### A. Selon la cible auditée
+### A. By Audit Target
 
-| Cible | Module à lire |
+| Target | Module to Read |
 | :--- | :--- |
-| Plan, architecture, spécification | [plan-audit.md](./references/plan-audit.md) |
-| Implémentation, diff, correctif (bug fix) | [code-fix-audit.md](./references/code-fix-audit.md) |
-| Plan + code dans la même tâche | Lire les deux modules ci-dessus |
+| Plan, architecture, specification | [plan-audit.md](./references/plan-audit.md) |
+| Implementation, diff, bug fix | [code-fix-audit.md](./references/code-fix-audit.md) |
+| Plan + code in the same task | Read both target modules above |
 
-### B. Selon le mode d'exécution
+### B. By Execution Mode
 
-| Mode | Déclencheurs objectifs | Module à lire |
+| Mode | Objective Triggers | Module to Read |
 | :--- | :--- | :--- |
-| **Standard** *(défaut)* | Audit ciblé sur un plan ou un diff de taille courante | *(aucun module mode requis)* |
-| **Debug / Pre-mortem** | Invocation avec `debug` ou `pre-mortem`, artefact complexe (> 5 fichiers ou architecture dense), ou fallback mono-agent | [debug-premortem.md](./references/debug-premortem.md) |
-| **Multi-agents (Reviewer isolé)** | Tâches critiques (sécurité/RLS, migration DB, refactor majeur) ou audit indépendant demandé | [reviewer-subagent.md](./references/reviewer-subagent.md) |
+| **Standard** *(default)* | Focused audit on a typical plan or diff | *(no mode module needed)* |
+| **Debug / Pre-mortem** | Explicit `debug` or `pre-mortem` request, complex artifact (> 5 files or dense architecture), or single-agent fallback | [debug-premortem.md](./references/debug-premortem.md) |
+| **Multi-Agent (Isolated Reviewer)** | Critical tasks (security/RLS, DB migration, major refactor) or independent audit requested | [reviewer-subagent.md](./references/reviewer-subagent.md) |
 
-> **Exclusivité & priorité** : **un seul mode actif** par audit, dans cet ordre :
-> *mode explicitement demandé* > *Multi-agents* (si tâche critique et subagents
-> disponibles) > *Debug / Pre-mortem* > *Standard*.
-
----
-
-## 3. Workflow en 3 passes
-
-> **Prérequis d'artefact matérialisé** : l'audit porte toujours sur un livrable
-> concret déjà existant (plan rédigé, fichiers sur disque ou `git diff`). Si
-> aucun artefact n'existe encore, rédiger/matérialiser d'abord le livrable,
-> puis lancer l'audit (ne jamais auditer un « brouillon fantôme »).
-
-1. **Passe 1 — Extraction & Ancrage** : extraire les **10–15 assertions les plus
-   critiques** (mentionner le hors-champ si tronqué), confronter aux faits et
-   étiqueter `[VÉRIFIÉ]` ou `[HYPOTHÈSE]`.
-2. **Passe 2 — Falsification & Zones d'ombre** : appliquer le module cible
-   (`plan-audit.md` / `code-fix-audit.md`) et chercher des scénarios de rupture
-   concrets (`Déclencheur → Rupture → Impact`).
-3. **Passe 3 — Restitution ou Correction** :
-   - **Audit autonome** : livrer le rapport au format canonique ci-dessous.
-   - **Auto-audit sur livrable produit** : corriger les `P0`/`P1` vérifiables
-     (puis ré-ancrer les fichiers édités), **conserver visibles toutes les
-     `[HYPOTHÈSE]` critiques non vérifiables (`P1`)**, et exposer chaque `P2`
-     en question fermée.
+> **Exclusivity & Priority**: **only one mode active** per audit, in this order:
+> *explicitly requested mode* > *Multi-Agent* (if critical task and subagents
+> available) > *Debug / Pre-mortem* > *Standard*.
 
 ---
 
-## 4. Table déterministe des verdicts & Format de sortie (Verdict en fin)
+## 3. Three-Pass Workflow
 
-La table ci-dessous s'applique uniquement aux **anomalies résiduelles (non
-corrigées)** à l'issue de la Passe 3. En auto-audit, mentionner brièvement les
-`P0`/`P1` déjà corrigés & ré-ancrés avant la table des anomalies résiduelles.
+> **Materialized Artifact Prerequisite**: audits only run against an existing,
+> concrete deliverable (written plan, files on disk, or `git diff`). If no
+> deliverable exists yet, write/materialize it first, then run the audit (never
+> audit a "phantom draft").
 
-| Verdict | Condition exacte (sur les anomalies résiduelles) |
+1. **Pass 1 — Extraction & Grounding**: extract the **top 10–15 most critical
+   claims** (state any truncated secondary scope), check against facts, and tag
+   each `[VERIFIED]` or `[HYPOTHESIS]`.
+2. **Pass 2 — Falsification & Blind Spots**: apply the target module
+   (`plan-audit.md` / `code-fix-audit.md`) and build concrete failure scenarios
+   (`Trigger → Failure Point → Real Impact`).
+3. **Pass 3 — Reporting or Remediation**:
+   - **Standalone audit**: deliver the report in the canonical format below.
+   - **Self-audit on produced work**: fix verifiable `P0`/`P1` issues (then
+     re-ground edited files), **keep all unverifiable critical `[HYPOTHESIS]`
+     (`P1`) explicitly visible**, and surface every `P2` as a closed question.
+
+---
+
+## 4. Deterministic Verdict Table & Output Format (Verdict Last)
+
+The table below applies strictly to **residual (unresolved) findings** at the
+end of Pass 3. During self-audits, briefly summarize fixed & re-grounded
+`P0`/`P1` items before listing residual findings.
+
+| Verdict | Exact Condition (on residual findings) |
 | :--- | :--- |
-| **`BLOQUÉ`** | ≥ 1 `P0` **ou** ≥ 1 `P2` (arbitrage bloquant non tranché) |
-| **`PASS AVEC RÉSERVES`** | 0 `P0`, 0 `P2`, mais ≥ 1 `P1` **ou** `Niveau de preuve : Statique uniquement` |
-| **`PASS`** | 0 `P0`, 0 `P1`, 0 `P2` **et** preuve `Exécuté (outils)` ou `Ancré (lecture codebase)` |
+| **`BLOCKED`** | ≥ 1 `P0` **or** ≥ 1 `P2` (unresolved blocking decision) |
+| **`PASS WITH RESERVATIONS`** | 0 `P0`, 0 `P2`, but ≥ 1 `P1` **or** `Proof level: Static only` |
+| **`PASS`** | 0 `P0`, 0 `P1`, 0 `P2` **and** proof is `Executed (tools)` or `Grounded (codebase read)` |
 
 ```markdown
-### Périmètre & Niveau de preuve
-- **Mode** : Standard | Debug / Pre-mortem | Multi-agents (Reviewer isolé)
-- **Niveau de preuve** : Exécuté (outils) | Ancré (lecture codebase) | Statique uniquement
-- **Périmètre vérifié** : <fichiers/artefacts réellement lus + hors-champ éventuel>
-- **Corrigés & ré-ancrés** *(en auto-audit uniquement, omettre si aucun)* : <résumé 1 ligne>
+### Scope & Proof Level
+- **Mode**: Standard | Debug / Pre-mortem | Multi-Agent (Isolated Reviewer)
+- **Proof level**: Executed (tools) | Grounded (codebase read) | Static only
+- **Verified scope**: <files/artifacts actually read + any out-of-scope note>
+- **Fixed & re-grounded** *(self-audit only; omit if none)*: <1-line summary>
 
-### Anomalies détectées *(résiduelles)*
-| Sévérité | Localisation | Constat & Preuve (`[VÉRIFIÉ]`/`[HYPOTHÈSE]`) | Action recommandée |
+### Findings *(residual)*
+| Severity | Location | Finding & Proof (`[VERIFIED]`/`[HYPOTHESIS]`) | Recommended Action |
 | :--- | :--- | :--- | :--- |
-| P0 / P1 | `fichier:ligne` ou `Section X` | Description factuelle + impact concret | Correctif précis ou vérification outil |
+| P0 / P1 | `file:line` or `Section X` | Factual description + concrete impact | Exact fix or tool check |
 
-*(Si aucune anomalie `P0`/`P1`, écrire : « Aucune anomalie `P0`/`P1` détectée sur le périmètre vérifié. »)*
+*(If no `P0`/`P1` findings remain, write: "No residual `P0`/`P1` findings detected within the verified scope.")*
 
-### Arbitrages métier bloquants (`P2`) *(omettre si aucun)*
-1. **[Sujet]** — Option A (conséquence) vs Option B (conséquence).
+### Blocking Business Decisions (`P2`) *(omit if none)*
+1. **[Topic]** — Option A (consequence) vs Option B (consequence).
 
-### Verdict final : [PASS | PASS AVEC RÉSERVES | BLOQUÉ]
-<Justification en 1 ligne strictement conforme à la table des verdicts.>
+### Final Verdict: [PASS | PASS WITH RESERVATIONS | BLOCKED]
+<1-line justification strictly matching the deterministic verdict table.>
 ```

@@ -1,67 +1,67 @@
-# Module Cible : Audit de Plan, Architecture & Spécification
+# Target Module: Plan, Architecture & Specification Audit
 
-> Chargé à la demande depuis [SKILL.md](../SKILL.md) lorsque l'artefact audité
-> est un plan d'implémentation, une architecture ou une spécification technique.
+> Loaded on demand from [SKILL.md](../SKILL.md) when the audited artifact is an
+> implementation plan, system architecture, or technical specification.
 
 ---
 
-## 1. Matrice de traçabilité 1-à-1 (Anti-oubli & Anti-scope-creep)
+## 1. 1-to-1 Traceability Matrix (Anti-Omission & Anti-Scope-Creep)
 
-Confronter au plan les **10 à 15 exigences/contraintes les plus critiques** du
-prompt ou du projet (priorisées par irréversibilité, sécurité et contrats de
-données ; mentionner tout périmètre secondaire non couvert). Ne pas fusionner
-deux exigences sur la même ligne.
+Check the **top 10–15 most critical requirements/constraints** from the user
+prompt or project rules against the proposed plan (prioritized by
+irreversibility, security, and data contracts; explicitly note any untracked
+secondary scope). Never merge multiple requirements onto one row.
 
-| # | Exigence initiale / Contrainte | Statut | Localisation | Écart / Remarque |
+| # | Original Requirement / Constraint | Status | Plan Location | Gap / Note |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | `<exigence atomique>` | `Couverte` / `Partielle` / `Manquante` / `Contredite` | `Étape X` | `<détail factuel>` |
+| 1 | `<atomic requirement>` | `Covered` / `Partial` / `Missing` / `Contradicted` | `Step X` | `<factual detail>` |
 
-- **Affichage** : en **Mode Standard** et **Mode Multi-agents**, cette matrice
-  sert de filtre interne (seuls les écarts apparaissent dans la table
-  d'anomalies) ; en **Mode Debug / Pre-mortem**, elle est rendue explicitement
-  dans `<details>`.
-- Toute exigence `Manquante` ou `Contredite` → minimum **`P1`**.
-- Tout ajout non demandé introduisant un risque, un coût ou un changement de
-  contrat (*scope creep*) → **`P1`** (ou **`P2`** si un choix produit est requis).
-
----
-
-## 2. Audit de cohérence inter-étapes
-
-Vérifier les coutures entre les sections du plan :
-
-1. **Contrats de données** : les noms de fichiers, tables/colonnes DB, payloads
-   API, types et variables d'environnement cités à l'étape A correspondent-ils
-   strictement à ceux consommés à l'étape B ?
-2. **Ordre & dépendances** : aucune étape ne dépend d'un artefact (migration,
-   variable `.env`, type généré, endpoint) créé seulement à une étape ultérieure ?
-3. **Ancrage codebase (`[VÉRIFIÉ]` vs `[HYPOTHÈSE]`)** : chaque fichier, hook,
-   middleware, table ou dépendance supposée « déjà en place » a-t-il été vérifié
-   dans le dépôt ? Toute `[HYPOTHÈSE]` non vérifiée sur une étape irréversible
-   est promue **`P1`**.
+- **Display rule**: in **Standard** and **Multi-Agent** modes, this matrix acts
+  as an internal filter (only gaps appear in the Findings table); in **Debug /
+  Pre-mortem** mode, render it explicitly inside `<details>`.
+- Any `Missing` or `Contradicted` requirement → at least **`P1`**.
+- Any unrequested addition introducing risk, cost, or contract changes (*scope
+  creep*) → **`P1`** (or **`P2`** if a product choice is required).
 
 ---
 
-## 3. Classification des trous de spécification
+## 2. Cross-Step Consistency Audit
 
-Classer chaque point non spécifié dans l'une des deux catégories :
+Inspect the seams between plan sections:
 
-| Catégorie | Critères | Action obligatoire |
+1. **Data contracts**: do file paths, DB tables/columns, API payloads, types,
+   and environment variables referenced in Step A strictly match what Step B
+   consumes?
+2. **Ordering & dependencies**: does any step assume an artifact (migration,
+   `.env` variable, generated type, endpoint) that is only created in a later
+   step?
+3. **Codebase grounding (`[VERIFIED]` vs `[HYPOTHESIS]`)**: has every existing
+   file, hook, middleware, table, or dependency assumed to be "already in place"
+   been verified in the repo? Any unverified `[HYPOTHESIS]` on an irreversible
+   step is promoted to **`P1`**.
+
+---
+
+## 3. Specification Gap Classification
+
+Classify every unspecified behavior into one of two categories:
+
+| Category | Criteria | Mandatory Action |
 | :--- | :--- | :--- |
-| **Défaut réversible** | Facile à modifier sans migration lourde ni perte de données (libellé UI, constante interne, helper local). | Trancher de façon cohérente avec le repo et le déclarer en 1 ligne. **Ne bloque pas l'exécution.** |
-| **Arbitrage bloquant (`P2`)** | Impact irréversible ou sensible : **sécurité/permissions**, **modèle de données/migration**, **contrat API public**, **coût/facturation**, **suppression de données**, **UX structurante**. | **Interdiction de trancher en silence.** Remonter en section `Arbitrages métier bloquants (P2)` sous forme de question fermée (`Option A` vs `Option B`). |
+| **Reversible Default** | Easy to change later without heavy migration or data loss (UI label, internal constant, local helper structure). | Decide consistently with the repo and state it in 1 line. **Does not block execution.** |
+| **Blocking Business Decision (`P2`)** | Irreversible or sensitive impact: **security/permissions**, **data model/migration**, **public API contract**, **cost/billing**, **data deletion**, **structural UX**. | **Never decide silently.** Surface under `Blocking Business Decisions (P2)` as a closed question (`Option A` vs `Option B`). |
 
 ---
 
-## 4. Contrôle du cycle de vie & mise en production
+## 4. Lifecycle & Production Readiness Checks
 
-Ne remonter que les points réellement applicables au contexte :
+Raise only checks that concretely apply to the context:
 
-- **Données existantes & rétrocompatibilité** : que deviennent les lignes déjà
-  en base ou les sessions/clients actifs pendant et après déploiement ?
-- **Rollback & échec partiel** : si l'étape N échoue après l'étape N-1
-  (ex. écriture DB OK puis appel externe KO), l'état reste-t-il cohérent ?
-- **Configuration & secrets** : nouvelles variables `.env`, permissions,
-  webhooks ou règles d'accès (RLS, CORS, auth) explicitement prévus ?
-- **Critère de fin objectif** : le plan inclut-il une vérification déterministe
-  (typecheck, test, scénario de contrôle) prouvant que la tâche est terminée ?
+- **Existing data & backward compatibility**: what happens to existing DB rows
+  or active sessions/clients during and after rollout?
+- **Rollback & partial failure**: if Step N fails after Step N-1 succeeds (e.g.,
+  DB write succeeds then external API call fails), does state stay consistent?
+- **Configuration & secrets**: are new `.env` variables, permissions, webhooks,
+  or access rules (RLS, CORS, auth) explicitly accounted for?
+- **Objective completion criteria**: does the plan include a deterministic
+  verification step (typecheck, test, check scenario) proving completion?

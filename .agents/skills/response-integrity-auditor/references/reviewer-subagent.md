@@ -1,99 +1,99 @@
-# Module Mode : Audit Multi-agents (Reviewer Isolé)
+# Mode Module: Multi-Agent Audit (Isolated Reviewer)
 
-> Chargé à la demande depuis [SKILL.md](../SKILL.md) pour les tâches critiques
-> (sécurité/RLS, migrations DB, architecture structurante, refactors majeurs)
-> ou lorsqu'un audit strictement indépendant est demandé.
+> Loaded on demand from [SKILL.md](../SKILL.md) for critical tasks
+> (security/RLS, DB migrations, structural architecture, major refactors) or
+> whenever a strictly independent audit is requested.
 
 ---
 
-## 1. Principe : Isoler l'historique, transmettre les faits & fallback
+## 1. Principle: Isolate History, Pass Facts & Fallback
 
-| Élément | Transmis au Reviewer ? | Pourquoi |
+| Item | Passed to Reviewer? | Why |
 | :--- | :--- | :--- |
-| Historique de conversation & brouillons du 1er agent | **NON (interdit)** | Casse le biais d'ancrage et la complaisance |
-| Requête utilisateur initiale + règles/contraintes projet | **OUI** | Permet la traçabilité 1-à-1 des exigences |
-| Livrable matérialisé (plan, fichiers modifiés ou `git diff`) | **OUI** | Pour les diffs > ~300 lignes, fournir la liste de fichiers / commande `git diff` plutôt que tout coller |
-| Preuves d'exécution (commande + sortie brute + code de retour, post-dernière édition) | **OUI (si dispo)** | Signal factuel non résumé ; ne remplace pas une ré-exécution `Niveau 1a` par le Reviewer |
-| Modules cibles pertinents (`plan-audit.md` / `code-fix-audit.md`) | **OUI (obligatoire)** | Conserve 100 % des contrôles sécurité/concurrence/traçabilité |
-| Accès **read-only** à la codebase (ex. subagent `research`) | **OUI (recommandé)** | Permet le *grounding* factuel sans modifier le dépôt |
-| Ré-ingestion de `SKILL.md` / lancement de sous-agents | **NON (interdit)** | Évite la récursion, la surcharge contexte et les conflits de format |
+| Primary agent's chat history & draft reasoning | **NO (forbidden)** | Breaks confirmation bias and post-hoc rationalization |
+| Original user request + project rules/constraints | **YES** | Enables 1-to-1 requirement traceability |
+| Materialized deliverable (plan, changed files, or `git diff`) | **YES** | For diffs > ~300 lines, pass file paths / `git diff` scope rather than pasting raw diffs |
+| Execution proofs (command + raw output + exit code, post-last edit) | **YES (if available)** | Unsummarized factual signal; does not replace Reviewer's own `Level 1a` re-execution |
+| Relevant target modules (`plan-audit.md` / `code-fix-audit.md`) | **YES (mandatory)** | Preserves 100% of security, concurrency, and traceability checks |
+| **Read-only** codebase access (e.g., `research` subagent) | **YES (recommended)** | Enables factual grounding without modifying the workspace |
+| Reloading `SKILL.md` / spawning nested subagents | **NO (forbidden)** | Prevents recursion, context bloat, and format conflicts |
 
-> **Fallback mono-agent obligatoire** : si l'environnement ne supporte pas
-> d'invoquer un subagent isolé en lecture seule, basculer automatiquement sur
-> [debug-premortem.md](./debug-premortem.md) et déclarer
-> `Mode : Debug / Pre-mortem (fallback mono-agent)`.
+> **Mandatory Single-Agent Fallback**: if the runtime cannot spawn an isolated
+> read-only subagent, fall back automatically to
+> [debug-premortem.md](./debug-premortem.md) and declare
+> `Mode: Debug / Pre-mortem (single-agent fallback)`.
 
 ---
 
-## 2. Prompt modèle pour invoquer le Reviewer Agent
+## 2. Ready-to-Use Prompt Template for the Reviewer Agent
 
-Copier et renseigner les blocs `<...>` lors de l'invocation d'un subagent
-lecture seule (type `research` sans historique partagé) :
+Fill in the `<...>` placeholders when spawning a read-only subagent (e.g.,
+`research` with zero shared history):
 
 ```markdown
-Tu es un Reviewer Agent indépendant et adversarial. Tu n'as pas participé à la
-rédaction du livrable ci-dessous.
+You are an independent, adversarial Reviewer Agent. You did not participate in
+writing the deliverable below.
 
-### Ta mission
-1. Lis d'abord la ou les grilles cibles applicables :
-   <chemin absolu vers references/plan-audit.md et/ou references/code-fix-audit.md>
-2. Audite le livrable face à la requête initiale, aux contraintes projet, aux
-   preuves d'exécution brutes fournies et à l'état réel de la codebase (lecture
-   seule). Si tu disposes d'un shell read-only, tu peux ré-exécuter les
-   vérifications `Niveau 1a` non destructives (`tsc --noEmit`, lint, tests
-   unitaires isolés). Sans ré-exécution propre, des logs bruts fournis valent
-   au mieux `Ancré (lecture codebase)` ; un log résumé ou potentiellement
-   antérieur à une édition reste `[HYPOTHÈSE]` (`P1`).
-3. **Ne recharge pas `response-integrity-auditor` (`SKILL.md`) et ne lance
-   aucun sous-agent.**
+### Your Mission
+1. First, read the applicable target checklist(s):
+   <absolute path to references/plan-audit.md and/or references/code-fix-audit.md>
+2. Audit the deliverable against the original request, project constraints,
+   raw execution proofs provided, and the actual codebase (read-only). If you
+   have a read-only shell, you may re-run non-destructive `Level 1a` checks
+   (`tsc --noEmit`, lint, isolated unit tests). Without own re-execution,
+   forwarded raw logs cap proof at `Grounded (codebase read)`; summarized or
+   potentially pre-edit logs remain `[HYPOTHESIS]` (`P1`).
+3. **Do not reload `response-integrity-auditor` (`SKILL.md`) and do not spawn
+   any subagents.**
 
-### Règles strictes
-1. Étiquette chaque constat `[VÉRIFIÉ]` (avec `fichier:ligne`) ou `[HYPOTHÈSE]`
-   (si non vérifiable dans le dépôt ou hors codebase).
-2. Extrais d'abord les 10–15 assertions les plus critiques, vérifie-les dans le
-   repo (ou marque `[HYPOTHÈSE]` si hors repo), applique la grille cible, puis
-   construis 2 à 3 scénarios concrets de rupture.
-3. Sévérité stricte :
-   - `P0` : Bloquant (contradiction factuelle, bug certain, faille sécurité, perte de données).
-   - `P1` : Majeur (incohérence, edge case probable, fix symptomatique, exigence oubliée, ou `[HYPOTHÈSE]` critique non vérifiée).
-   - `P2` : Exclusivement un arbitrage métier/produit bloquant (question fermée).
-   - `P3` (style/nitpick) : ignoré.
-4. **Anti-bruit** : ne fabrique aucun défaut. Si aucun `P0`/`P1`/`P2` prouvé
-   n'existe (avec ancrage ou exécution), rends `PASS`.
-5. **Table déterministe des verdicts** (à émettre **en toute fin de rapport**) :
-   - `BLOQUÉ` : ≥ 1 `P0` ou ≥ 1 `P2`.
-   - `PASS AVEC RÉSERVES` : 0 `P0`, 0 `P2`, mais ≥ 1 `P1` ou `Statique uniquement`.
-   - `PASS` : 0 `P0`, 0 `P1`, 0 `P2` et preuve `Exécuté (outils)` ou `Ancré (lecture codebase)`.
+### Strict Rules
+1. Tag every finding `[VERIFIED]` (with `file:line`) or `[HYPOTHESIS]` (if
+   unverifiable in the repo or outside a codebase).
+2. Extract the top 10–15 most critical claims first, verify them against the
+   repo (or mark `[HYPOTHESIS]` if no repo exists), apply the target checklist,
+   then build 2 to 3 concrete failure scenarios.
+3. Strict severity scale:
+   - `P0`: Blocker (factual contradiction, certain bug, security flaw, data loss).
+   - `P1`: Major (inconsistency, likely edge case, symptomatic fix, dropped
+     requirement, or unverified critical `[HYPOTHESIS]`).
+   - `P2`: Exclusively an unresolved blocking product/business decision (closed question).
+   - `P3` (style/nitpick): ignored.
+4. **Anti-noise**: never invent defects. If no proven `P0`/`P1`/`P2` exists
+   (with grounding or execution proof), return `PASS`.
+5. **Deterministic verdict table** (emit **at the very end of the report**):
+   - `BLOCKED`: ≥ 1 `P0` or ≥ 1 `P2`.
+   - `PASS WITH RESERVATIONS`: 0 `P0`, 0 `P2`, but ≥ 1 `P1` or `Static only`.
+   - `PASS`: 0 `P0`, 0 `P1`, 0 `P2` and proof is `Executed (tools)` or `Grounded (codebase read)`.
 
-### Entrées
-- **Requête initiale** :
-  <coller la requête utilisateur exacte>
-- **Contraintes & règles projet** :
-  <coller les règles pertinentes>
-- **Livrable matérialisé à auditer** :
-  <coller le plan ou lister les chemins de fichiers / portée du diff à inspecter>
-- **Preuves d'exécution brutes (post-dernière édition)** :
-  <commande exacte + code de retour + sortie brute non résumée + attestation « aucune édition depuis », ou écrire « Aucune »>
+### Inputs
+- **Original request**:
+  <paste exact user request>
+- **Project constraints & rules**:
+  <paste relevant rules>
+- **Materialized deliverable to audit**:
+  <paste the plan or list changed file paths / diff scope to inspect>
+- **Raw execution proofs (post-last edit)**:
+  <exact command + exit code + unsummarized raw output + "no edits since" attestation, or write "None">
 
-### Format de retour obligatoire (Verdict en fin)
-1. **Périmètre & Niveau de preuve** (`Exécuté (outils)` | `Ancré (lecture codebase)` | `Statique uniquement` + fichiers lus + hors-champ éventuel).
-2. **Pre-mortem** (2 à 3 scénarios concrets : `Déclencheur → Rupture → Impact → Sévérité`).
-3. **Anomalies détectées** (`Sévérité | Localisation | Constat & Preuve | Action recommandée`).
-4. **Arbitrages métier bloquants (`P2`)** *(omettre si aucun)*.
-5. **Verdict final** : `[PASS | PASS AVEC RÉSERVES | BLOQUÉ]` + justification en 1 ligne.
+### Mandatory Output Format (Verdict Last)
+1. **Scope & Proof Level** (`Executed (tools)` | `Grounded (codebase read)` | `Static only` + files read + any out-of-scope note).
+2. **Pre-mortem** (2 to 3 concrete scenarios: `Trigger → Failure Point → Impact → Severity`).
+3. **Findings** (`Severity | Location | Finding & Proof | Recommended Action`).
+4. **Blocking Business Decisions (`P2`)** *(omit if none)*.
+5. **Final Verdict**: `[PASS | PASS WITH RESERVATIONS | BLOCKED]` + 1-line justification.
 ```
 
 ---
 
-## 3. Protocole de réconciliation (Agent principal)
+## 3. Reconciliation Protocol (Primary Agent)
 
-1. **`P0`** : correction obligatoire avant livraison (ou escalade immédiate si
-   blocage structurel) + **ré-ancrage** des fichiers modifiés.
-2. **`P1`** : corriger, vérifier par outil si `[HYPOTHÈSE]`, ou conserver
-   explicitement visible si non vérifiable ; si faux positif suspecté, le
-   réfuter avec une preuve `[VÉRIFIÉ]`.
-3. **`P2`** : escalader directement à l'utilisateur en question fermée.
-4. **Contre-audit borné & issue terminale** : maximum **1 passe** de
-   contre-audit, déclenchée **uniquement si au moins un `P0` a été corrigé**.
-   Si cette unique passe remonte encore un `P0`, **ne pas boucler et ne pas
-   livrer** : escalader immédiatement à l'utilisateur avec le verdict `BLOQUÉ`.
+1. **`P0`**: mandatory fix before delivery (or immediate escalation if
+   structurally blocked) + **re-ground** edited files.
+2. **`P1`**: fix, verify with a tool if `[HYPOTHESIS]`, or keep explicitly
+   visible if unverifiable; if a false positive is suspected, refute it with
+   `[VERIFIED]` evidence.
+3. **`P2`**: escalate directly to the user as a closed question.
+4. **Bounded counter-audit & terminal exit**: at most **1 pass** of
+   counter-audit, triggered **only if at least one `P0` was fixed**. If that
+   single pass still returns a `P0`, **do not loop and do not ship**: escalate
+   immediately to the user with final verdict `BLOCKED`.
