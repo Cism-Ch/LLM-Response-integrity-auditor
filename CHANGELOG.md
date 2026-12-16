@@ -2,6 +2,17 @@
 
 All notable changes to **Response Integrity Auditor** are documented in this file.
 
+## [2.2.0] - 2026-12-16
+
+### Added
+- **Shared Structured Module Contract (`references/module-contract.md`)**: normalized result object (`module_id`, `status`, `severity`, `action`, `findings[]` with `rule_id`, `span_or_ref`, `source_id`, `confidence`, `detail`), deterministic-first pipeline (Stage 1 rules/lookups → optional Stage 2 targeted semantic check capped at `0.70` → Stage 3 aggregation), JSON audit log (`contract_version`, `modules[]`, `aggregate`), and strictest-action mapping (`block` → `P0`, `escalate` → `P2`, `redact` → `P1`; `block` > `escalate` > `redact` > `allow`).
+- **Module A — Indirect Prompt Injection & RAG Provenance Checker (`references/rag-provenance-checker.md`, `module_id: rag_provenance_checker`)**: `RAG-INJ-001..006` (instruction override, exfiltration/side-effect directives, prompt extraction, instruction/data conflict, hidden/obfuscated payloads, active markup) and `RAG-GRND-001..005` (high-impact/decision-critical ungrounded claims, invented/unauthorized citations, citation mismatch, injection-backed grounding), deterministic provenance confidence score `0.00–1.00`, and targeted Stage 2 entailment check.
+- **Module B — Supply-Chain & Artifact Integrity Verifier (`references/supply-chain-verifier.md`, `module_id: supply_chain_verifier`)**: `SUP-PKG-001..005` (unpinned dependencies, canonical-registry 404/slopsquatting, unverified/offline, typosquat/lookalike, missing integrity), `SUP-URL-001..004` (insecure scheme, unapproved/unverifiable destinations, deceptive URLs/redirects, dead links), `SUP-ART-001..003` (unapproved model/image/skill/MCP server, missing immutable pins, digest/version mismatch), `SUP-CMD-001..005` (RCE install pipelines, security bypass flags, broad privileges, hardcoded secrets, obfuscated commands), read-only lookup protocol and targeted Stage 2 check.
+
+### Changed
+- `SKILL.md` now activates for RAG-backed responses and supply-chain artifacts, routes both new target modules (plus shared contract), adds §5 Structured Content Modules, and inserts `### Structured Module Results` in the canonical output before the final verdict.
+- `README.md` updated for v2.2.0: tagline, architecture tree, routing diagram, structured modules table, usage examples, and structured output preview.
+
 ## [2.1.0] - 2026-12-16
 
 ### Added
