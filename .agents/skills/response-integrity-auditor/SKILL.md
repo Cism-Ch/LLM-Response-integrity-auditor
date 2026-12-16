@@ -7,8 +7,11 @@ description: >-
   critical review ("review blind spots and inconsistencies", "critical audit",
   "pre-mortem", `/response-integrity-auditor`) or before delivering high-risk
   work (security/auth/RLS, irreversible DB migrations, structural architecture,
-  sensitive bug fixes). Do not activate on trivial tasks (typos, style tweaks,
-  small local edits, general conceptual questions).
+  sensitive bug fixes). Also activate before executing an externally visible or
+  irreversible action (push, release, destructive migration, data deletion,
+  deploy, send/payment) to anticipate its consequences. Do not activate on
+  trivial tasks (typos, style tweaks, small local edits, general conceptual
+  questions).
 ---
 
 # Response Integrity Auditor
@@ -55,6 +58,17 @@ requirements, and gratuitous nitpicking).
 Load **only** the relevant modules under `./references/` based on the target and
 execution mode. Never load all modules by default.
 
+### 0. Before Execution (Pre-Action Mode)
+
+| Trigger | Module to Read |
+| :--- | :--- |
+| An externally visible or irreversible action is imminent and not yet executed (push, release, destructive migration, delete, deploy, send/payment) | [consequence-anticipation.md](./references/consequence-anticipation.md) |
+
+> Pre-Action is not an artifact audit: it runs **before execution**, uses the
+> compact Go/No-Go block from its module, and hands off to the applicable audit
+> mode only once the action is executed. While the action is pending, it takes
+> priority over the audit modes below.
+
 ### A. By Audit Target
 
 | Target | Module to Read |
@@ -82,7 +96,8 @@ execution mode. Never load all modules by default.
 > **Materialized Artifact Prerequisite**: audits only run against an existing,
 > concrete deliverable (written plan, files on disk, or `git diff`). If no
 > deliverable exists yet, write/materialize it first, then run the audit (never
-> audit a "phantom draft").
+> audit a "phantom draft"). **Exception**: Pre-Action mode (§2.0) runs against
+> the planned action itself, before execution, not against a deliverable.
 
 1. **Pass 1 — Extraction & Grounding**: extract the **top 10–15 most critical
    claims** (state any truncated secondary scope), check against facts, and tag
@@ -103,6 +118,10 @@ execution mode. Never load all modules by default.
 The table below applies strictly to **residual (unresolved) findings** at the
 end of Pass 3. During self-audits, briefly summarize fixed & re-grounded
 `P0`/`P1` items before listing residual findings.
+
+> **Pre-Action mode exception**: it emits the compact Go/No-Go block from
+> [consequence-anticipation.md](./references/consequence-anticipation.md)
+> instead of this canonical audit report; the Final Verdict applies to audits.
 
 | Verdict | Exact Condition (on residual findings) |
 | :--- | :--- |
